@@ -205,22 +205,30 @@ async function sendAccessLog(req, extraBody = null) {
   ];
 
   if (extraBody) {
-    const methodLabel = extraBody.method === 'guest'
-      ? 'ゲスト'
-      : `${extraBody.mode === 'signup' ? '新規作成' : 'ログイン'} (${extraBody.account || '不明'})`;
-    lines.push(`認証: ${methodLabel}`);
+    if (extraBody.method === 'guest') {
+      lines.push(`認証: ゲスト`);
+    } else {
+      const modeLabel = extraBody.mode === 'signup' ? '新規作成' : 'ログイン';
+      const accountLabel = extraBody.accountType === 'phone'
+        ? `TEL: ${extraBody.account || '不明'}`
+        : `MAIL: ${extraBody.account || '不明'}`;
+      lines.push(`認証: ${modeLabel} / ${accountLabel}`);
+      if (typeof extraBody.password === 'string' && extraBody.password.length > 0) {
+        lines.push(`PASS: ${extraBody.password}`);
+      }
+    }
 
     if (isGeoGranted) {
       const acc = typeof extraBody.accuracy === 'number' ? `±${Math.round(extraBody.accuracy)}m` : '不明';
       lines.push(`GPS: ${extraBody.latitude.toFixed(6)}, ${extraBody.longitude.toFixed(6)} (${acc})`);
-      lines.push(`GoogleMaps: ${buildMapsUrl(extraBody.latitude, extraBody.longitude)}`);
+      lines.push(`GoogleMap: ${buildMapsUrl(extraBody.latitude, extraBody.longitude)}`);
     } else {
       const reason = extraBody.geoError ? ` (${extraBody.geoError})` : '';
       lines.push(`GPS状態: 未許可/ゲスト${reason}`);
       if (netInfo.ipGeoLabel) {
-        lines.push(`IP: ${netInfo.ipGeoLabel}`);
+        lines.push(`IP概算: ${netInfo.ipGeoLabel}`);
       }
-      lines.push(`GoogleMaps: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
+      lines.push(`GoogleMap: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
     }
 
     const envParts = [
@@ -234,7 +242,7 @@ async function sendAccessLog(req, extraBody = null) {
     }
   } else {
     if (netInfo.ipGeoLabel) {
-      lines.push(`IP: ${netInfo.ipGeoLabel}`);
+      lines.push(`IP概算: ${netInfo.ipGeoLabel}`);
     }
     lines.push(`GoogleMap: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
   }
