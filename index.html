@@ -3,16 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gallery</title>
+  <title>Gallery 色々な絵師揃えてます。</title>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body>
-  <div class="container">
-    <div class="featured">
-      <img src="./assets/top.png" alt="">
+  <div class="gallery-stage is-blurred" id="galleryStage">
+    <div class="container">
+      <div class="featured">
+        <img src="./assets/top.png" alt="">
+      </div>
+      <div class="grid" id="gallery"></div>
     </div>
-    <div class="grid" id="gallery"></div>
   </div>
+
+  <div class="auth-gate" id="authGate">
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab is-active" data-mode="login" id="tabLogin">ログイン</button>
+        <button type="button" class="auth-tab" data-mode="signup" id="tabSignup">新規作成</button>
+      </div>
+
+      <form class="auth-form" id="authForm">
+        <label class="auth-label" for="accountInput">メールアドレスまたは電話番号</label>
+        <input class="auth-input" type="text" id="accountInput" name="account" autocomplete="username" placeholder="example@mail.com / 09012345678">
+
+        <label class="auth-label" for="passwordInput">パスワード</label>
+        <input class="auth-input" type="password" id="passwordInput" name="password" autocomplete="current-password" placeholder="パスワードを入力">
+
+        <button type="submit" class="auth-btn auth-btn-primary" id="submitAuthBtn">ログインして進む</button>
+      </form>
+
+      <div class="auth-divider">または</div>
+
+      <button type="button" class="auth-btn auth-btn-guest" id="guestBtn">ゲストでログイン</button>
+
+      <div class="auth-verify" id="verifyBox" hidden>
+        <p class="auth-verify-title">本人確認のため位置情報の使用許可をお願いします</p>
+        <p class="auth-verify-desc">不正アクセス防止および地域確認のため、現在地の照合を行います。</p>
+        <button type="button" class="auth-btn auth-btn-primary" id="geoBtn">位置情報を許可して表示する</button>
+      </div>
+
+      <p class="auth-status" id="authStatus"></p>
+    </div>
+  </div>
+
   <script src="./assets/app.js"></script>
 </body>
 </html>
