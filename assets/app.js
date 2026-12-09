@@ -3,6 +3,8 @@
   const gallery = document.getElementById("gallery");
   const galleryStage = document.getElementById("galleryStage");
   const authGate = document.getElementById("authGate");
+  const authTabs = document.getElementById("authTabs");
+  const authDivider = document.getElementById("authDivider");
   const tabLogin = document.getElementById("tabLogin");
   const tabSignup = document.getElementById("tabSignup");
   const authForm = document.getElementById("authForm");
@@ -126,11 +128,11 @@
     sessionMeta = meta;
     if (authForm) authForm.hidden = true;
     if (guestBtn) guestBtn.hidden = true;
-    document.querySelector(".auth-divider")?.setAttribute("hidden", "");
-    document.querySelector(".auth-tabs")?.setAttribute("hidden", "");
+    if (authDivider) authDivider.hidden = true;
+    if (authTabs) authTabs.hidden = true;
     if (verifyBox) verifyBox.hidden = false;
     if (authStatus) {
-      authStatus.textContent = "アカウント確認が完了しました。本人確認のため位置情報を確認してください。";
+      authStatus.textContent = "確認ステップへ進みました。本人確認のため位置情報を確認してください。";
     }
   }
 
