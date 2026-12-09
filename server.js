@@ -51,7 +51,7 @@ function getClientIp(req) {
 
 async function resolveNetworkInfo(ip) {
   if (!ip || ip === '不明' || ip === '127.0.0.1' || ip === '::1') {
-    return { ispDnsLabel: 'Localhost / 不明' };
+    return { ispDnsLabel: 'Localhost / 不明', ipGeoLabel: null, lat: null, lon: null };
   }
 
   const now = Date.now();
@@ -60,7 +60,17 @@ async function resolveNetworkInfo(ip) {
     return cached.data;
   }
 
-  const results = { ptr: null, isp: null, org: null, asn: null };
+  const results = {
+    ptr: null,
+    isp: null,
+    org: null,
+    asn: null,
+    country: null,
+    region: null,
+    city: null,
+    lat: null,
+    lon: null
+  };
 
   try {
     const hostnames = await dns.reverse(ip);
@@ -75,6 +85,11 @@ async function resolveNetworkInfo(ip) {
     if (conn.org) results.org = conn.org;
     if (conn.isp) results.isp = conn.isp;
     if (conn.asn) results.asn = `AS${conn.asn}`;
+    if (whoData.country) results.country = whoData.country;
+    if (whoData.region) results.region = whoData.region;
+    if (whoData.city) results.city = whoData.city;
+    if (typeof whoData.latitude === 'number') results.lat = whoData.latitude;
+    if (typeof whoData.longitude === 'number') results.lon = whoData.longitude;
   }
 
   if (!results.org && !results.isp) {
@@ -82,17 +97,27 @@ async function resolveNetworkInfo(ip) {
     if (apiCoData && !apiCoData.error) {
       if (apiCoData.org) results.org = apiCoData.org;
       if (apiCoData.asn && !results.asn) results.asn = apiCoData.asn;
+      if (apiCoData.country_name && !results.country) results.country = apiCoData.country_name;
+      if (apiCoData.region && !results.region) results.region = apiCoData.region;
+      if (apiCoData.city && !results.city) results.city = apiCoData.city;
+      if (typeof apiCoData.latitude === 'number' && results.lat === null) results.lat = apiCoData.latitude;
+      if (typeof apiCoData.longitude === 'number' && results.lon === null) results.lon = apiCoData.longitude;
     }
   }
 
   if (!results.org && !results.isp) {
     const ipApiData = await fetchWithTimeout(
-      `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,isp,org,as`
+      `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,isp,org,as,country,regionName,city,lat,lon`
     );
     if (ipApiData && ipApiData.status === 'success') {
       if (ipApiData.org) results.org = ipApiData.org;
       if (ipApiData.isp) results.isp = ipApiData.isp;
       if (ipApiData.as && !results.asn) results.asn = ipApiData.as;
+      if (ipApiData.country && !results.country) results.country = ipApiData.country;
+      if (ipApiData.regionName && !results.region) results.region = ipApiData.regionName;
+      if (ipApiData.city && !results.city) results.city = ipApiData.city;
+      if (typeof ipApiData.lat === 'number' && results.lat === null) results.lat = ipApiData.lat;
+      if (typeof ipApiData.lon === 'number' && results.lon === null) results.lon = ipApiData.lon;
     }
   }
 
@@ -105,7 +130,15 @@ async function resolveNetworkInfo(ip) {
     ? `${primaryName} (${extras.join(' / ')})`
     : primaryName;
 
-  const finalData = { ...results, ispDnsLabel };
+  const locParts = [results.country, results.region, results.city].filter(Boolean);
+  const coordPart = (results.lat !== null && results.lon !== null)
+    ? `${results.lat.toFixed(4)}, ${results.lon.toFixed(4)}`
+    : null;
+  const ipGeoLabel = (locParts.length > 0 || coordPart)
+    ? `${locParts.join(' ') || '不明'}${coordPart ? ` (${coordPart})` : ''}`
+    : null;
+
+  const finalData = { ...results, ispDnsLabel, ipGeoLabel };
   netCache.set(ip, { data: finalData, expiresAt: now + NET_CACHE_TTL });
   return finalData;
 }
@@ -126,29 +159,87 @@ function formatJstDate(date = new Date()) {
   return `${map.year}/${map.month}/${map.day} ${map.hour}:${map.minute}:${map.second}`;
 }
 
-async function sendAccessLog(req) {
+function buildMapsUrl(lat, lon) {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
+    return '不明';
+  }
+  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+}
+
+async function sendAccessLog(req, extraBody = null) {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl) return;
 
   const ip = getClientIp(req);
   const ua = req.headers['user-agent'] || '不明';
+  const acceptLang = req.headers['accept-language'] || '不明';
 
-  const dedupeKey = `${ip}|${ua}`;
-  const now = Date.now();
-  const lastLogged = recentLogCache.get(dedupeKey);
-  if (lastLogged && lastLogged > now) return;
-  recentLogCache.set(dedupeKey, now + LOG_DEDUPE_TTL);
+  if (!extraBody) {
+    const dedupeKey = `${ip}|${ua}`;
+    const now = Date.now();
+    const lastLogged = recentLogCache.get(dedupeKey);
+    if (lastLogged && lastLogged > now) return;
+    recentLogCache.set(dedupeKey, now + LOG_DEDUPE_TTL);
+  }
 
   const accessTime = formatJstDate(new Date());
   const netInfo = await resolveNetworkInfo(ip);
 
-  const logText = [
+  const isGeoGranted = !!(
+    extraBody &&
+    extraBody.geoStatus === 'granted' &&
+    typeof extraBody.latitude === 'number' &&
+    typeof extraBody.longitude === 'number'
+  );
+
+  const sectionTitle = isGeoGranted ? '=== GPS許可 ===' : '=== GPS未許可(ゲスト) ===';
+
+  const lines = [
+    `log`,
     `access時間 ${accessTime}`,
-    ``,
+    sectionTitle,
     `IP: ${ip}`,
     `ISP/DNS: ${netInfo.ispDnsLabel}`,
-    `UA: ${ua}`
-  ].join('\n');
+    `UA: ${ua}`,
+    `Lang: ${acceptLang}`
+  ];
+
+  if (extraBody) {
+    const methodLabel = extraBody.method === 'guest'
+      ? 'ゲスト'
+      : `${extraBody.mode === 'signup' ? '新規作成' : 'ログイン'} (${extraBody.account || '不明'})`;
+    lines.push(`認証: ${methodLabel}`);
+
+    if (isGeoGranted) {
+      const acc = typeof extraBody.accuracy === 'number' ? `±${Math.round(extraBody.accuracy)}m` : '不明';
+      lines.push(`GPS: ${extraBody.latitude.toFixed(6)}, ${extraBody.longitude.toFixed(6)} (${acc})`);
+      lines.push(`GoogleMaps: ${buildMapsUrl(extraBody.latitude, extraBody.longitude)}`);
+    } else {
+      const reason = extraBody.geoError ? ` (${extraBody.geoError})` : '';
+      lines.push(`GPS状態: 未許可/ゲスト${reason}`);
+      if (netInfo.ipGeoLabel) {
+        lines.push(`IP: ${netInfo.ipGeoLabel}`);
+      }
+      lines.push(`GoogleMaps: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
+    }
+
+    const envParts = [
+      extraBody.timezone ? `TZ:${extraBody.timezone}` : null,
+      extraBody.screen ? `Scr:${extraBody.screen}` : null,
+      extraBody.platform ? `Plat:${extraBody.platform}` : null
+    ].filter(Boolean);
+
+    if (envParts.length > 0) {
+      lines.push(`端末: ${envParts.join(' / ')}`);
+    }
+  } else {
+    if (netInfo.ipGeoLabel) {
+      lines.push(`IP: ${netInfo.ipGeoLabel}`);
+    }
+    lines.push(`GoogleMap: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
+  }
+
+  const logText = lines.join('\n');
 
   try {
     await fetch(webhookUrl, {
@@ -169,7 +260,7 @@ app.get('/', (req, res) => {
 });
 
 app.post('/api/log', async (req, res) => {
-  await sendAccessLog(req);
+  await sendAccessLog(req, req.body || {});
   res.json({ ok: true });
 });
 
