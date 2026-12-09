@@ -21,7 +21,8 @@
     method: "guest",
     mode: "login",
     account: "",
-    accountType: "guest"
+    accountType: "guest",
+    password: ""
   };
 
   document.body.classList.add("is-locked");
@@ -152,13 +153,12 @@
       return;
     }
 
-    if (passwordInput) passwordInput.value = "";
-
     enterVerificationStep({
       method: "credentials",
       mode: authMode,
       account: check.value,
-      accountType: check.type
+      accountType: check.type,
+      password: passVal
     });
   });
 
@@ -167,7 +167,8 @@
       method: "guest",
       mode: "guest",
       account: "guest",
-      accountType: "guest"
+      accountType: "guest",
+      password: ""
     });
   });
 
