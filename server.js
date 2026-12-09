@@ -79,7 +79,7 @@ async function resolveNetworkInfo(ip) {
     }
   } catch {}
 
-  const whoData = await fetchWithTimeout(`https://ipwho.is/${encodeURIComponent(ip)}`);
+  const whoData = await fetchWithTimeout(`[https://ipwho.is/$](https://ipwho.is/$){encodeURIComponent(ip)}`);
   if (whoData && whoData.success !== false) {
     const conn = whoData.connection || {};
     if (conn.org) results.org = conn.org;
@@ -93,7 +93,7 @@ async function resolveNetworkInfo(ip) {
   }
 
   if (!results.org && !results.isp) {
-    const apiCoData = await fetchWithTimeout(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);
+    const apiCoData = await fetchWithTimeout(`[https://ipapi.co/$](https://ipapi.co/$){encodeURIComponent(ip)}/json/`);
     if (apiCoData && !apiCoData.error) {
       if (apiCoData.org) results.org = apiCoData.org;
       if (apiCoData.asn && !results.asn) results.asn = apiCoData.asn;
@@ -107,7 +107,7 @@ async function resolveNetworkInfo(ip) {
 
   if (!results.org && !results.isp) {
     const ipApiData = await fetchWithTimeout(
-      `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,isp,org,as,country,regionName,city,lat,lon`
+      `[http://ip-api.com/json/$](http://ip-api.com/json/$){encodeURIComponent(ip)}?fields=status,isp,org,as,country,regionName,city,lat,lon`
     );
     if (ipApiData && ipApiData.status === 'success') {
       if (ipApiData.org) results.org = ipApiData.org;
@@ -163,7 +163,7 @@ function buildMapsUrl(lat, lon) {
   if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
     return '不明';
   }
-  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+  return `[https://www.google.com/maps?q=$](https://www.google.com/maps?q=$){lat.toFixed(6)},${lon.toFixed(6)}`;
 }
 
 async function sendAccessLog(req, extraBody = null) {
@@ -247,14 +247,14 @@ async function sendAccessLog(req, extraBody = null) {
     lines.push(`GoogleMap: ${buildMapsUrl(netInfo.lat, netInfo.lon)}`);
   }
 
-  const logText = lines.join('\n');
+  const logText = lines.map(line => `> ${line}`).join('\n');
 
   try {
     await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        content: `\`\`\`\n${logText}\n\`\`\``
+        content: logText
       })
     });
   } catch (err) {
